@@ -2940,6 +2940,31 @@ async function runListenerFlow(payload, targetPhone) {
     const transcriptText = Array.isArray(session.transcripts)
       ? session.transcripts.join(" ").trim()
       : "";
+
+    if (!transcriptText && intents.length === 0) {
+      const emptyCaptureMessage =
+        "I didn’t capture a voice note for Passive Listener. Send 'begin listener', then a WhatsApp voice note, then 'finish listener'.";
+      await sendWhatsAppMessage(targetPhone, emptyCaptureMessage);
+      const logEntry = addFeatureLog("listener", emptyCaptureMessage, null);
+      clearListenerSession(targetPhone, requestedProfileId);
+      state.showingIntents = [];
+
+      return {
+        action,
+        message: emptyCaptureMessage,
+        actionChecklist: null,
+        intents: [],
+        followUpText: null,
+        transcriptText: "",
+        profile: activeProfile,
+        audioUrl: null,
+        simulated: false,
+        missingEnvVars: [],
+        deliveryError: null,
+        logEntry,
+      };
+    }
+
     const actionChecklist = buildFallbackListenerActionChecklist(
       agentName,
       intents,
@@ -3167,6 +3192,7 @@ async function processIncomingWebhook(body) {
   const messageType = parseIncomingMessageType(body);
   const routedProfileId =
     (await resolveProfileIdForSender(from)) || state.selectedProfileId;
+  const numMedia = Number(body.NumMedia || 0);
 
   if (messageType === "text") {
     const incomingText = (body.Body || "").trim();
@@ -3219,6 +3245,32 @@ async function processIncomingWebhook(body) {
         result: listenerResult,
       };
     }
+  }
+
+  if (numMedia > 0 && hasActiveListenerSession(from, routedProfileId)) {
+    const transcript = await transcribeAudioFromUrl(body.MediaUrl0, {
+      twilioAuth: true,
+      mimeType: body.MediaContentType0,
+    });
+
+    const listenerResult = await runListenerFlow(
+      {
+        action: "chunk",
+        profileId: routedProfileId,
+        senderPhone: from,
+        transcriptChunk: transcript,
+        twilioMedia: true,
+        notifySender: false,
+      },
+      from
+    );
+
+    return {
+      messageType: "audio",
+      feature: "listener",
+      transcript,
+      result: listenerResult,
+    };
   }
 
   if (messageType === "audio") {
