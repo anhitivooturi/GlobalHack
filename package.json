@@ -1,0 +1,23 @@
+{
+  "name": "whatsapp-ai-field-assistant-demo",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "server": "node server.js",
+    "client": "npm --prefix client run dev",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "client:install": "npm --prefix client install"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.821.0",
+    "axios": "^1.8.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^4.21.2",
+    "twilio": "^5.6.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
