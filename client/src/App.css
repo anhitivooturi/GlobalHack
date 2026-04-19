@@ -73,6 +73,13 @@ h1 {
   padding: 10px 12px;
 }
 
+.header-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  gap: 12px;
+  max-width: 920px;
+}
+
 .status-box {
   min-width: 220px;
   border: 1px solid #c9dbf5;
@@ -306,6 +313,10 @@ h1 {
 
   .status-box {
     width: 100%;
+  }
+
+  .header-panels {
+    grid-template-columns: 1fr;
   }
 
   .trigger-grid {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
@@ -65,6 +65,40 @@ function formatDwellLabel(totalMinutes) {
   return `${remainingMinutes}m`;
 }
 
+function shortAddressLabel(address) {
+  if (!address) {
+    return "current address";
+  }
+
+  return address.split(",")[0];
+}
+
+function formatElapsedDuration(totalSeconds) {
+  const seconds = Math.max(0, Number(totalSeconds) || 0);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  }
+
+  if (minutes > 0) {
+    return `${minutes}m ${remainingSeconds}s`;
+  }
+
+  return `${remainingSeconds}s`;
+}
+
+function metersPerSecondToMph(value) {
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue)) {
+    return 0;
+  }
+
+  return numericValue * 2.2369362921;
+}
+
 function StatusBadge({ value }) {
   return <span className={`status-badge ${value ? "on" : "off"}`}>{value ? "ON" : "OFF"}</span>;
 }
@@ -109,7 +143,13 @@ export default function App() {
     loading: false,
     error: "",
     coords: null,
+    address: "",
     lastUpdated: null
+  });
+  const [gpsWatcherState, setGpsWatcherState] = useState({
+    active: false,
+    speedMph: 0,
+    lastTriggeredFeature: null
   });
   const [dwellTracker, setDwellTracker] = useState({
     active: false,
@@ -131,6 +171,8 @@ export default function App() {
     listener: []
   });
   const [forms, setForms] = useState(() => structuredClone(DEMO_DATA));
+  const gpsLastSentAtRef = useRef(0);
+  const gpsWatchIdRef = useRef(null);
 
   const backendLabel = useMemo(
     () => (BACKEND_URL ? BACKEND_URL.replace(/^https?:\/\//, "") : "same-origin proxy"),
@@ -139,18 +181,21 @@ export default function App() {
   const selectedProfile =
     profilesState.profiles.find((profile) => profile.id === profilesState.selectedProfileId) ||
     status.selectedProfile || {
-      id: "agent-james-rivera",
-      name: "James Rivera",
-      phone: "+1 (512) 555-0192",
-      market: "Central Austin",
-      teamName: "Lofty Austin Premier",
-      role: "Senior Buyer Agent"
+      id: "demo-agent",
+      name: "Demo Agent",
+      phone: "Not synced",
+      market: "Demo market",
+      teamName: "Lofty demo team",
+      role: "Agent"
     };
+  const trackedDwellSeconds = dwellTracker.active && dwellTracker.startedAt
+    ? Math.max(0, Math.floor((clockTick - new Date(dwellTracker.startedAt).getTime()) / 1000))
+    : Number(forms.openhouse.dwellMinutes || 0) * 60;
   const trackedDwellMinutes = dwellTracker.active && dwellTracker.startedAt
     ? Math.max(0, Math.floor((clockTick - new Date(dwellTracker.startedAt).getTime()) / 60000))
     : Number(forms.openhouse.dwellMinutes || 0);
   const geolocationLabel = geoState.coords
-    ? `${geoState.coords.lat.toFixed(5)}, ${geoState.coords.lng.toFixed(5)}`
+    ? `${geoState.coords.lat.toFixed(5)}, ${geoState.coords.lng.toFixed(5)}${geoState.address ? ` • ${geoState.address}` : ""}`
     : "No live location loaded yet";
 
   useEffect(() => {
@@ -164,6 +209,20 @@ export default function App() {
 
     return () => clearInterval(timer);
   }, [dwellTracker.active]);
+
+  useEffect(() => {
+    if (!dwellTracker.active) {
+      return;
+    }
+
+    setForms((prev) => ({
+      ...prev,
+      openhouse: {
+        ...prev.openhouse,
+        dwellMinutes: String(trackedDwellMinutes)
+      }
+    }));
+  }, [dwellTracker.active, trackedDwellMinutes]);
 
   async function pollProfiles() {
     try {
@@ -221,9 +280,9 @@ export default function App() {
     });
   }
 
-  function applySharedLocation(coords) {
-    applyCoordsToFeature("openhouse", coords, "Current location");
-    applyCoordsToFeature("pocketcard", coords, "Current location");
+  function applySharedLocation(coords, labelOverride = "Current location") {
+    applyCoordsToFeature("openhouse", coords, labelOverride);
+    applyCoordsToFeature("pocketcard", coords, labelOverride);
   }
 
   function getCurrentBrowserLocation() {
@@ -257,11 +316,31 @@ export default function App() {
 
     try {
       const coords = await getCurrentBrowserLocation();
-      applySharedLocation(coords);
+      const contextResponse = await fetch(`${BACKEND_URL}/context/location`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          profileId: selectedProfile.id,
+          lat: coords.lat,
+          lng: coords.lng,
+          address: "Current location"
+        })
+      });
+
+      if (!contextResponse.ok) {
+        throw new Error(`Location sync error ${contextResponse.status}`);
+      }
+      const contextData = await contextResponse.json();
+      const resolvedAddress = contextData.currentAddress || "Current location";
+      applySharedLocation(coords, resolvedAddress);
+
       setGeoState({
         loading: false,
         error: "",
         coords,
+        address: resolvedAddress,
         lastUpdated: new Date().toISOString()
       });
       return coords;
@@ -314,8 +393,28 @@ export default function App() {
         liveMode: Boolean(data.liveMode),
         isListening: Boolean(data.isListening),
         selectedProfile: data.selectedProfile || null,
+        selectedProfileLocation: data.selectedProfileLocation || null,
         selectedProfileSummary: data.selectedProfileSummary || null
       });
+      if (data.selectedProfileLocation?.lat && data.selectedProfileLocation?.lng) {
+        const coords = {
+          lat: Number(data.selectedProfileLocation.lat),
+          lng: Number(data.selectedProfileLocation.lng)
+        };
+        applySharedLocation(coords, data.selectedProfileLocation.address || "Current location");
+        setGeoState((prev) => ({
+          ...prev,
+          coords,
+          address: data.selectedProfileLocation.address || prev.address,
+          lastUpdated: data.selectedProfileLocation.updatedAt || prev.lastUpdated
+        }));
+      } else {
+        setGeoState((prev) => ({
+          ...prev,
+          coords: null,
+          address: "",
+        }));
+      }
       setStatusError("");
     } catch (_error) {
       setStatusError("Unable to load /status");
@@ -332,6 +431,98 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (!navigator.geolocation || !selectedProfile?.id) {
+      return undefined;
+    }
+
+    const handlePosition = async (position) => {
+      const now = Date.now();
+      if (now - gpsLastSentAtRef.current < 9500) {
+        return;
+      }
+      gpsLastSentAtRef.current = now;
+
+      const coords = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+      };
+      const speedMph = metersPerSecondToMph(position.coords.speed);
+
+      try {
+        const data = await post("/location/update", {
+          profileId: selectedProfile.id,
+          lat: coords.lat,
+          lng: coords.lng,
+          speed: speedMph,
+          bluetoothConnected: Boolean(forms.driving.bluetoothConnected),
+          timestamp: new Date().toISOString()
+        });
+
+        const resolvedAddress = data.currentAddress || "Current location";
+        applySharedLocation(coords, resolvedAddress);
+        setGeoState((prev) => ({
+          ...prev,
+          coords,
+          address: resolvedAddress,
+          lastUpdated: new Date().toISOString(),
+          error: ""
+        }));
+        setGpsWatcherState({
+          active: true,
+          speedMph,
+          lastTriggeredFeature: data.triggeredFeature || null
+        });
+
+        if (data.triggeredFeature) {
+          pushLog(
+            data.triggeredFeature,
+            `Auto-triggered from live GPS update${data.triggerResult?.message ? ` - ${data.triggerResult.message}` : ""}`
+          );
+          pollStatus();
+        }
+      } catch (error) {
+        setGpsWatcherState((prev) => ({
+          ...prev,
+          active: true,
+          speedMph
+        }));
+        setGeoState((prev) => ({
+          ...prev,
+          error: error.message || "GPS update failed."
+        }));
+      }
+    };
+
+    gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        handlePosition(position);
+      },
+      (error) => {
+        setGpsWatcherState((prev) => ({
+          ...prev,
+          active: false
+        }));
+        setGeoState((prev) => ({
+          ...prev,
+          error: error.message || "GPS watch failed."
+        }));
+      },
+      GEOLOCATION_OPTIONS
+    );
+
+    setGpsWatcherState((prev) => ({
+      ...prev,
+      active: true
+    }));
+
+    return () => {
+      if (gpsWatchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+      }
+    };
+  }, [selectedProfile?.id, forms.driving.bluetoothConnected]);
+
   async function post(endpoint, payload) {
     const response = await fetch(`${BACKEND_URL}${endpoint}`, {
       method: "POST",
@@ -347,11 +538,32 @@ export default function App() {
 
   async function selectProfile(profileId) {
     try {
-      await post("/demo/profiles/select", { profileId });
+      const data = await post("/demo/profiles/select", { profileId });
       setProfilesState((prev) => ({
         ...prev,
         selectedProfileId: profileId
       }));
+      if (data.locationContext?.lat && data.locationContext?.lng) {
+        const coords = {
+          lat: Number(data.locationContext.lat),
+          lng: Number(data.locationContext.lng)
+        };
+        applySharedLocation(coords, data.locationContext.address || "Current location");
+        setGeoState((prev) => ({
+          ...prev,
+          coords,
+          address: data.locationContext.address || prev.address,
+          lastUpdated: data.locationContext.updatedAt || prev.lastUpdated,
+          error: ""
+        }));
+      } else {
+        setGeoState((prev) => ({
+          ...prev,
+          coords: null,
+          address: "",
+          error: ""
+        }));
+      }
       await pollProfiles();
       await pollStatus();
     } catch (error) {
@@ -385,7 +597,9 @@ export default function App() {
         agentName: selectedProfile.name,
         profileId: selectedProfile.id
       },
-      dwellTracker.active ? "Triggered live dwell-based open house flow" : "Simulated arrival at 847 Elm Drive"
+      dwellTracker.active
+        ? `Triggered live dwell flow for ${shortAddressLabel(forms.openhouse.address)}`
+        : `Simulated arrival at ${shortAddressLabel(forms.openhouse.address)}`
     );
     pollStatus();
   }
@@ -399,7 +613,7 @@ export default function App() {
         agentName: selectedProfile.name,
         profileId: selectedProfile.id
       },
-      "Simulated voice listing capture"
+      `Simulated voice listing for ${shortAddressLabel(forms.voicelisting.address)}`
     );
   }
 
@@ -414,7 +628,7 @@ export default function App() {
         agentName: selectedProfile.name,
         profileId: selectedProfile.id
       },
-      "Simulated drive start and T1 briefing"
+      `Simulated driving briefing for ${selectedProfile.name}`
     );
   }
 
@@ -429,7 +643,7 @@ export default function App() {
         agentName: selectedProfile.name,
         profileId: selectedProfile.id
       },
-      "Simulated location pin trigger"
+      `Simulated pocket card for ${shortAddressLabel(forms.pocketcard.address)}`
     );
   }
 
@@ -459,7 +673,8 @@ export default function App() {
       });
 
       const audio = finalResponse.audioUrl ? ` | audio: ${finalResponse.audioUrl}` : "";
-      pushLog("listener", `Simulated passive listener follow-up voice draft${audio}`);
+      const recapPreview = finalResponse.actionChecklist || finalResponse.message || `Simulated passive listener follow-up for ${selectedProfile.name}`;
+      pushLog("listener", `${recapPreview}${audio}`);
       pollStatus();
     } catch (error) {
       pushLog("listener", `Error - ${error.message}`);
@@ -477,6 +692,7 @@ export default function App() {
           <p className="subtext">
             Agent: {selectedProfile.name} | Phone: {selectedProfile.phone} | Backend: {backendLabel}
           </p>
+          <div className="header-panels">
           <div className="global-location-panel">
             <label className="field">
               <span>Demo Agent Profile</span>
@@ -515,7 +731,12 @@ export default function App() {
               Shared device location: {geolocationLabel}
               {geoState.lastUpdated ? ` • updated ${new Date(geoState.lastUpdated).toLocaleTimeString()}` : ""}
             </p>
+            <p className="helper-copy">
+              GPS watcher: {gpsWatcherState.active ? "active" : "inactive"} • Speed: {Math.round(gpsWatcherState.speedMph)} mph
+              {gpsWatcherState.lastTriggeredFeature ? ` • Last auto-trigger: ${gpsWatcherState.lastTriggeredFeature}` : ""}
+            </p>
             {geoState.error ? <p className="helper-error">{geoState.error}</p> : null}
+          </div>
           </div>
         </div>
         <div className="status-box">
@@ -528,6 +749,9 @@ export default function App() {
           <div>
             supabase <StatusBadge value={profilesState.source === "supabase"} />
           </div>
+          <div>
+            gps <StatusBadge value={gpsWatcherState.active} />
+          </div>
           {statusError ? <p className="status-error">{statusError}</p> : null}
         </div>
       </header>
@@ -535,8 +759,12 @@ export default function App() {
       <main className="trigger-grid">
         <FeatureButton
           title="Feature 1 - Open House Live Mode"
-          subtitle="Use demo coordinates or your current browser location. You can also start a live dwell timer here and send the actual elapsed time."
-          buttonText={dwellTracker.active ? "Send live dwell-based open house update" : "Simulate arrival at 847 Elm Drive"}
+          subtitle={`Use demo coordinates or your current browser location for ${selectedProfile.name}. You can also start a live dwell timer here and send the actual elapsed time.`}
+          buttonText={
+            dwellTracker.active
+              ? `Send live dwell update for ${shortAddressLabel(forms.openhouse.address)}`
+              : `Simulate arrival at ${shortAddressLabel(forms.openhouse.address)}`
+          }
           busy={busy.openhouse}
           onClick={runOpenHouse}
           logs={logs.openhouse}
@@ -572,7 +800,7 @@ export default function App() {
               This feature uses the shared device location above.
             </p>
             <p className="helper-copy">
-              Dwell timer: {dwellTracker.active ? `running for ${formatDwellLabel(trackedDwellMinutes)}` : "not running"}
+              Dwell timer: {dwellTracker.active ? `running for ${formatElapsedDuration(trackedDwellSeconds)}` : "not running"}
             </p>
           </div>
           <label className="field">
@@ -614,8 +842,8 @@ export default function App() {
 
         <FeatureButton
           title="Feature 2 - Voice Listing"
-          subtitle="Simulate listing voice memo capture for an Austin property with realistic details."
-          buttonText="Simulate voice listing capture"
+          subtitle={`Simulate listing voice memo capture for ${selectedProfile.name} using the current property draft.`}
+          buttonText={`Generate listing for ${shortAddressLabel(forms.voicelisting.address)}`}
           busy={busy.voicelisting}
           onClick={runVoiceListing}
           logs={logs.voicelisting}
@@ -644,7 +872,7 @@ export default function App() {
         <FeatureButton
           title="Feature 3 - Driving Briefing"
           subtitle={`Simulates drive context so the backend can generate the real briefing from ${selectedProfile.name}'s tasks and hot leads.`}
-          buttonText="Simulate drive start briefing"
+          buttonText={`Brief ${selectedProfile.name} now`}
           busy={busy.driving}
           onClick={runDriving}
           logs={logs.driving}
@@ -674,8 +902,8 @@ export default function App() {
 
         <FeatureButton
           title="Feature 4 - Pocket Card"
-          subtitle="Use the demo pin or pull your current browser location and generate a nearby pocket card from where you actually are."
-          buttonText="Simulate pocket card pin"
+          subtitle={`Use the demo pin or your live location to generate a nearby pocket card for ${selectedProfile.name}.`}
+          buttonText={`Generate pocket card near ${shortAddressLabel(forms.pocketcard.address)}`}
           busy={busy.pocketcard}
           onClick={runPocketCard}
           logs={logs.pocketcard}
@@ -710,8 +938,8 @@ export default function App() {
 
         <FeatureButton
           title="Feature 5 - Passive Listener"
-          subtitle="Runs start/chunk/stop and sends post-showing follow-up draft as WhatsApp audio."
-          buttonText="Simulate passive listener flow"
+          subtitle={`Runs start/chunk/stop and sends a post-showing follow-up draft for ${selectedProfile.name}.`}
+          buttonText={`Run listener flow for ${selectedProfile.name}`}
           busy={busy.listener}
           onClick={runPassiveListener}
           logs={logs.listener}

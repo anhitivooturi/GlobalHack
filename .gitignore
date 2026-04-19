@@ -15,6 +15,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 server-runtime.log
+.runtime-sender-profile-routes.json
 
 # Local assistant backups
 .codex-backup-navtesh/
