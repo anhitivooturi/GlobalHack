@@ -17,13 +17,10 @@
       --accent: #378ADD;
       --accent-soft: rgba(55, 138, 221, 0.18);
       --border: rgba(255, 255, 255, 0.09);
-      --success: #60d394;
       --shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     html, body {
       margin: 0;
@@ -151,12 +148,12 @@
     }
 
     .device::after {
-      content: "✕";
+      content: "X";
       position: absolute;
       top: 12px;
       right: 14px;
       color: #ff6b6b;
-      font-size: 20px;
+      font-size: 16px;
       font-weight: 700;
     }
 
@@ -176,13 +173,6 @@
       font-weight: 600;
     }
 
-    .demo-layout {
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 24px;
-      align-items: stretch;
-    }
-
     .scenario-list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -196,31 +186,6 @@
       background: var(--panel);
       font-size: 18px;
       line-height: 1.45;
-    }
-
-    .qr-box {
-      min-height: 280px;
-      border-radius: 28px;
-      border: 1px dashed rgba(55, 138, 221, 0.45);
-      background: linear-gradient(180deg, rgba(55,138,221,0.12), rgba(55,138,221,0.04));
-      display: grid;
-      place-items: center;
-      text-align: center;
-      padding: 24px;
-    }
-
-    .qr {
-      width: 180px;
-      height: 180px;
-      border-radius: 18px;
-      background:
-        linear-gradient(90deg, #fff 10px, transparent 10px) 0 0 / 30px 30px,
-        linear-gradient(#fff 10px, transparent 10px) 0 0 / 30px 30px,
-        linear-gradient(90deg, transparent 20px, #fff 20px) 0 0 / 30px 30px,
-        linear-gradient(transparent 20px, #fff 20px) 0 0 / 30px 30px,
-        #0f1420;
-      border: 10px solid white;
-      margin: 0 auto 18px;
     }
 
     .quote-stack {
@@ -346,9 +311,7 @@
       color: white;
     }
 
-    .highlight {
-      color: var(--accent);
-    }
+    .highlight { color: var(--accent); }
 
     @media (max-width: 960px) {
       .slide {
@@ -358,7 +321,6 @@
 
       .grid-3,
       .grid-2,
-      .demo-layout,
       .stack-grid,
       .future-grid,
       .scenario-list {
@@ -374,7 +336,7 @@
 <body>
   <div class="deck">
     <section class="slide active">
-      <p class="eyebrow">Slide 1 • Problem</p>
+      <p class="eyebrow">Slide 1 - Problem</p>
       <h1>Real estate agents are drowning in context switching</h1>
       <p class="subhead">Agents already work inside texts, voice notes, maps, CRMs, lockboxes, notes apps, and email. The real problem is not missing another feature. It is missing the right action at the right moment.</p>
       <div class="grid-3">
@@ -392,20 +354,20 @@
         </div>
       </div>
       <div class="icon-row">
-        <div class="device">📱</div>
-        <div class="device">💻</div>
-        <div class="device">📟</div>
+        <div class="device">Phone</div>
+        <div class="device">Laptop</div>
+        <div class="device">Tablet</div>
       </div>
       <p class="footer-note">Source framing used for pitch context: NAR-style productivity stats plus direct agent interviews and outreach validation.</p>
     </section>
 
     <section class="slide">
-      <p class="eyebrow">Slide 2 • Solution</p>
+      <p class="eyebrow">Slide 2 - Solution</p>
       <h1>Realtongo <span class="highlight">puts the AI inside WhatsApp</span></h1>
       <p class="subhead">A WhatsApp-native field assistant that detects where the agent is, what they are doing, and what follow-up is likely needed, then responds with text and voice before the agent has to open the CRM.</p>
       <div class="pill-row">
         <div class="pill">Open House Live Mode</div>
-        <div class="pill">Voice → Listing</div>
+        <div class="pill">Voice to Listing</div>
         <div class="pill">Driving Briefing</div>
         <div class="pill">Pocket Card</div>
         <div class="pill">Passive Listener</div>
@@ -423,57 +385,21 @@
     </section>
 
     <section class="slide">
-      <p class="eyebrow">Slide 3 • Live Demo</p>
+      <p class="eyebrow">Slide 3 - Live Demo</p>
       <h1>See it in action</h1>
-      <div class="demo-layout">
-        <div>
-          <p class="subhead">The demo is run through a control panel plus a real phone. Judges can watch the exact WhatsApp messages and voice notes land live.</p>
-          <div class="scenario-list">
-            <div class="scenario">🏠 Arrive at an open house and dwell long enough to trigger <strong>Live Mode</strong>.</div>
-            <div class="scenario">🎙️ Send a voice note and get a polished <strong>listing description</strong> back.</div>
-            <div class="scenario">🚗 Trigger a <strong>driving briefing</strong> with tasks, leads, and audio delivery.</div>
-            <div class="scenario">📍 Share your location and get a <strong>Pocket Card</strong> with nearby market context.</div>
-            <div class="scenario">🎧 Run <strong>Passive Listener</strong>, then receive a showing recap and buyer draft.</div>
-          </div>
-        </div>
-        <div class="qr-box">
-          <div>
-            <div class="qr"></div>
-            <strong>Scan to trigger demo</strong>
-            <p class="footer-note">QR placeholder for live demo entry point</p>
-          </div>
-        </div>
+      <p class="subhead">The demo is run through a control panel plus a real phone. Judges can watch the exact WhatsApp messages and voice notes land live.</p>
+      <div class="scenario-list">
+        <div class="scenario">Open House Live Mode activates when an agent stays on-site long enough.</div>
+        <div class="scenario">A WhatsApp voice note becomes a polished listing description.</div>
+        <div class="scenario">Driving Briefing turns tasks and hot leads into a hands-free voice update.</div>
+        <div class="scenario">Pocket Card uses live location to generate nearby market context.</div>
+        <div class="scenario">Passive Listener turns a showing conversation into a recap and buyer draft.</div>
       </div>
-      <p class="bottom-note">Built in one hackathon using Vertex AI / Gemini, ElevenLabs, Twilio, Supabase, Cloudflare R2, and Vector AI.</p>
+      
     </section>
 
     <section class="slide">
-      <p class="eyebrow">Slide 4 • Validation</p>
-      <h1>We didn’t just build it — we validated it</h1>
-      <p class="subhead">In 4 hours using Vector AI, we reached 50+ real estate agents across Reddit, LinkedIn, and X to test whether this workflow actually matches field behavior.</p>
-      <div class="quote-stack">
-        <div class="quote-card">
-          <p class="quote-name">Sarah M., Keller Williams Austin</p>
-          <p class="quote-body">“I’ve been looking for exactly this. I miss so many open house leads while I’m actually talking to buyers in the house.”</p>
-        </div>
-        <div class="quote-card">
-          <p class="quote-name">Marcus T., eXp Realty Dallas</p>
-          <p class="quote-body">“The voice note to listing workflow is immediately useful. I already record everything on the go — I just don’t want to rewrite it later.”</p>
-        </div>
-        <div class="quote-card">
-          <p class="quote-name">Jennifer L., Coldwell Banker Phoenix</p>
-          <p class="quote-body">“If this could send the follow-up for me after a showing, I’d use it. That’s the part that always slips.”</p>
-        </div>
-      </div>
-      <div class="metric-row">
-        <div class="metric">50+ agents reached</div>
-        <div class="metric">12 positive replies</div>
-        <div class="metric">3 requested early access</div>
-      </div>
-    </section>
-
-    <section class="slide">
-      <p class="eyebrow">Slide 5 • Stack</p>
+      <p class="eyebrow">Slide 4 - Stack</p>
       <h1>Built AI-native, not AI-sprinkled</h1>
       <div class="stack-grid">
         <div class="card stack-card">
@@ -481,13 +407,13 @@
           <ul>
             <li>Vertex AI + Gemini 2.5 Flash for reasoning, drafting, and structured extraction</li>
             <li>Voice transcription for inbound WhatsApp audio</li>
-            <li>Guardrails, retries, and deterministic fallbacks for the critical flows</li>
+            <li>Guardrails, retries, and deterministic fallbacks for critical flows</li>
           </ul>
         </div>
         <div class="card stack-card">
           <h3>Voice Layer</h3>
           <ul>
-            <li>ElevenLabs `eleven_multilingual_v2` for outbound voice notes</li>
+            <li>ElevenLabs for outbound voice notes</li>
             <li>Cloudflare R2 for public audio delivery URLs</li>
             <li>Voice recaps for driving and listener flows</li>
           </ul>
@@ -509,43 +435,41 @@
           </ul>
         </div>
       </div>
-      <p class="bottom-note">All AI tools disclosed per hackathon requirements.</p>
     </section>
 
     <section class="slide">
-      <p class="eyebrow">Slide 6 • Next</p>
-      <h1>With more time we’d turn this from a demo into an ambient agent OS</h1>
+      <p class="eyebrow">Slide 5 - Next</p>
+      <h1>With more time we would turn this from a demo into an ambient agent OS</h1>
       <div class="future-grid">
         <div class="card future-card">
-          <h3>Real background GPS</h3>
           <ul>
-            <li>React Native background location for reliable dwell and drive detection</li>
+            <li>Security</li>
           </ul>
         </div>
         <div class="card future-card">
-          <h3>Live MLS feed</h3>
+         
           <ul>
-            <li>Replace seeded demo listings with a production MLS or Lofty-native listing connection</li>
+            <li>Fully make it hands-free application (maybe triggered with Siri/Google)</li>
           </ul>
         </div>
         <div class="card future-card">
-          <h3>Lofty CRM sync</h3>
+         
           <ul>
-            <li>Push recaps, buyer drafts, and follow-up tasks directly back into Lofty</li>
+            <li>Connect it with Lofty's database</li>
           </ul>
         </div>
         <div class="card future-card">
-          <h3>Team mode</h3>
+          
           <ul>
             <li>Shared pocket listings, teammate alerts, and multi-agent context across the brokerage</li>
           </ul>
         </div>
       </div>
-      <p class="bottom-note">Success metric: <strong>% of agent actions completed without opening the Lofty app</strong>.</p>
+
     </section>
 
     <div class="controls">
-      <div class="counter" id="counter">Slide 1 / 6</div>
+      <div class="counter" id="counter">Slide 1 / 5</div>
       <div class="button-row">
         <button id="prevBtn">Prev</button>
         <button class="primary" id="nextBtn">Next</button>

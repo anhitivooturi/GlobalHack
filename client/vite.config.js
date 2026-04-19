@@ -5,9 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: "0.0.0.0",
-    allowedHosts: [
-      "mothball-bolt-deflation.ngrok-free.dev"
-    ],
+    allowedHosts: true,
     proxy: {
       "/context": "http://127.0.0.1:3000",
       "/demo": "http://127.0.0.1:3000",

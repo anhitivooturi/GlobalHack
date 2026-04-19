@@ -841,35 +841,6 @@ export default function App() {
         </FeatureButton>
 
         <FeatureButton
-          title="Feature 2 - Voice Listing"
-          subtitle={`Simulate listing voice memo capture for ${selectedProfile.name} using the current property draft.`}
-          buttonText={`Generate listing for ${shortAddressLabel(forms.voicelisting.address)}`}
-          busy={busy.voicelisting}
-          onClick={runVoiceListing}
-          logs={logs.voicelisting}
-        >
-          <label className="field">
-            <span>Address</span>
-            <input
-              value={forms.voicelisting.address}
-              onChange={(event) =>
-                updateFeatureValue("voicelisting", "address", event.target.value)
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Transcript</span>
-            <textarea
-              rows="4"
-              value={forms.voicelisting.transcribedText}
-              onChange={(event) =>
-                updateFeatureValue("voicelisting", "transcribedText", event.target.value)
-              }
-            />
-          </label>
-        </FeatureButton>
-
-        <FeatureButton
           title="Feature 3 - Driving Briefing"
           subtitle={`Simulates drive context so the backend can generate the real briefing from ${selectedProfile.name}'s tasks and hot leads.`}
           buttonText={`Brief ${selectedProfile.name} now`}
@@ -936,25 +907,6 @@ export default function App() {
           </div>
         </FeatureButton>
 
-        <FeatureButton
-          title="Feature 5 - Passive Listener"
-          subtitle={`Runs start/chunk/stop and sends a post-showing follow-up draft for ${selectedProfile.name}.`}
-          buttonText={`Run listener flow for ${selectedProfile.name}`}
-          busy={busy.listener}
-          onClick={runPassiveListener}
-          logs={logs.listener}
-        >
-          <label className="field">
-            <span>Conversation Chunk</span>
-            <textarea
-              rows="4"
-              value={forms.listener.transcriptChunk}
-              onChange={(event) =>
-                updateFeatureValue("listener", "transcriptChunk", event.target.value)
-              }
-            />
-          </label>
-        </FeatureButton>
       </main>
     </div>
   );
