@@ -1,13 +1,151 @@
 # WhatsApp AI Field Assistant Demo
 
-This repository contains:
+This repo now combines both teammate tracks:
 
-- An Express audio synthesis server in `server.js` (port `3001`)
-- A React + Vite demo simulator UI in `client/`
+- A React + Vite simulator UI in `client/`
+- A merged Express backend in `server.js`
+- Gemini for text generation
+- OpenAI Whisper for voice transcription
+- ElevenLabs + Cloudflare R2 + Twilio for WhatsApp audio delivery
+- Optional Supabase-backed demo CRM profiles, tasks, and leads
 
-## 1. What The Audio Server Does
+## Backend Capabilities
 
-`POST /synthesize`
+`server.js` exposes:
+
+- `POST /trigger/:feature` for demo simulation flows
+- `POST /webhook` for Twilio WhatsApp inbound text, audio, and location
+- `POST /synthesize` for ElevenLabs -> R2 -> Twilio audio delivery
+- `GET /status` for shared state plus recent per-feature logs
+- `GET /health`
+- `GET /health/details`
+- `GET /demo/profiles` for demo CRM agent profiles
+- `POST /demo/profiles/select` to switch the active demo agent
+
+Implemented feature flows:
+
+1. Open House Live Mode
+2. Voice Listing Description
+3. Driving Briefing
+4. Pocket Card
+5. Passive Listener
+
+## Required Environment Variables
+
+Create `.env` in the repo root from `.env.example`.
+
+Core AI and WhatsApp:
+
+```bash
+PORT=3001
+AI_PROVIDER=gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+VERTEX_PROJECT_ID=
+VERTEX_LOCATION=global
+VERTEX_MODEL=gemini-2.5-flash
+OPENAI_API_KEY=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_NUMBER=
+DEMO_PHONE_NUMBER=
+T1_BRIEFING_ENDPOINT=
+```
+
+AI modes:
+
+- `AI_PROVIDER=gemini` uses the direct Gemini API with `GEMINI_API_KEY`
+- `AI_PROVIDER=vertex` uses Vertex AI through Google Cloud ADC with:
+  - `VERTEX_PROJECT_ID`
+  - `VERTEX_LOCATION`
+  - `VERTEX_MODEL`
+
+For Vertex mode, authenticate with Application Default Credentials:
+
+```bash
+gcloud config set project YOUR_PROJECT_ID
+gcloud services enable aiplatform.googleapis.com
+gcloud auth application-default login
+gcloud auth application-default set-quota-project YOUR_PROJECT_ID
+```
+
+Audio delivery:
+
+```bash
+ELEVENLABS_API_KEY=
+ELEVENLABS_VOICE_ID=
+CLOUDFLARE_R2_BUCKET=
+CLOUDFLARE_R2_ACCESS_KEY=
+CLOUDFLARE_R2_SECRET=
+CLOUDFLARE_R2_ENDPOINT=
+CLOUDFLARE_R2_PUBLIC_DOMAIN=
+```
+
+`CLOUDFLARE_R2_PUBLIC_DOMAIN` is optional. If you leave it blank, the backend
+now generates a signed R2 download URL for Twilio automatically. If you do set
+it, it must be a real public bucket domain such as an `r2.dev` URL or a custom
+domain, not the `r2.cloudflarestorage.com` API endpoint.
+
+Supabase demo CRM:
+
+- If `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_ANON_KEY` are set,
+  the app reads demo agent profiles, tasks, and leads from Supabase.
+- If Supabase is not configured, the app falls back to local mock demo data.
+- This is useful for judge demos because you can say the same integration point
+  would connect to Lofty CRM in production.
+
+Seed the demo tables with:
+
+```bash
+supabase/demo_seed.sql
+```
+
+For the client, create `client/.env` from `client/.env.example`:
+
+```bash
+VITE_BACKEND_URL=http://localhost:3001
+```
+
+## Run The App
+
+Install dependencies:
+
+```bash
+npm install
+npm run client:install
+```
+
+Start backend only:
+
+```bash
+npm start
+```
+
+Start backend and simulator UI together:
+
+```bash
+npm run dev
+```
+
+Services:
+
+- Backend: `http://localhost:3001`
+- React simulator: default Vite URL, usually `http://localhost:5173`
+
+Health endpoints:
+
+- `GET /health` returns basic service status plus the active AI runtime mode
+- `GET /health/details` returns the active AI mode, model, and Vertex settings
+
+Demo CRM endpoints:
+
+- `GET /demo/profiles` returns the available demo agent profiles and the active data source
+- `POST /demo/profiles/select` switches the active agent profile used by the driving briefing
+
+## What `/synthesize` Does
 
 Request body:
 
@@ -20,97 +158,25 @@ Request body:
 
 Flow:
 
-1. Sends `text` to ElevenLabs TTS using `eleven_multilingual_v2`
-2. Receives MP3 audio buffer
-3. Uploads MP3 to Cloudflare R2 via AWS S3-compatible SDK
-4. Builds public URL: `https://{CLOUDFLARE_R2_PUBLIC_DOMAIN}/audio/{timestamp}-{feature}.mp3`
-5. Sends WhatsApp media message through Twilio to `DEMO_PHONE_NUMBER`
-6. Returns:
+1. Sends text to ElevenLabs TTS
+2. Uploads the MP3 to Cloudflare R2
+3. Builds a Twilio-accessible audio URL using either:
+   - your public R2 domain, or
+   - a signed R2 download URL
+4. Sends the audio to WhatsApp through Twilio
+5. Returns the audio URL
 
-```json
-{
-  "success": true,
-  "audioUrl": "https://.../audio/...mp3"
-}
-```
+## React Simulator
 
-## 2. Required Environment Variables
+The UI in `client/src/App.jsx` includes all five feature cards and polls `GET /status` every 3 seconds for:
 
-Create `.env` in repo root using `.env.example`:
+- `liveMode`
+- `isListening`
 
-```bash
-PORT=3001
-ELEVENLABS_API_KEY=
-ELEVENLABS_VOICE_ID=
-CLOUDFLARE_R2_BUCKET=
-CLOUDFLARE_R2_ACCESS_KEY=
-CLOUDFLARE_R2_SECRET=
-CLOUDFLARE_R2_ENDPOINT=
-CLOUDFLARE_R2_PUBLIC_DOMAIN=
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_WHATSAPP_NUMBER=
-DEMO_PHONE_NUMBER=
-```
+It also includes:
 
-For the client, create `client/.env` from `client/.env.example`:
+- a shared device location control for all location-based features
+- a demo agent profile switcher
+- a data source badge showing whether the CRM context came from Supabase or local fallback
 
-```bash
-VITE_BACKEND_URL=http://localhost:3001
-```
-
-## 3. How To Get ElevenLabs Voice ID
-
-1. Sign in to ElevenLabs.
-2. Go to **Voices**.
-3. Pick or create a voice.
-4. Open the voice details page.
-5. Copy the `voice_id` value and put it into `ELEVENLABS_VOICE_ID`.
-
-You can also find it via ElevenLabs API docs and list voices endpoint if needed.
-
-## 4. Cloudflare R2 Public Bucket Setup
-
-1. In Cloudflare dashboard, open **R2**.
-2. Create bucket (set name for `CLOUDFLARE_R2_BUCKET`).
-3. Create an API token with read/write bucket access.
-4. Set `CLOUDFLARE_R2_ACCESS_KEY` and `CLOUDFLARE_R2_SECRET` from token credentials.
-5. Copy S3 endpoint and set `CLOUDFLARE_R2_ENDPOINT` (example: `https://<accountid>.r2.cloudflarestorage.com`).
-6. Enable public access for objects in the bucket, or attach a public bucket policy.
-7. Set custom public domain (or R2 public domain) and put host in `CLOUDFLARE_R2_PUBLIC_DOMAIN` (without protocol).
-
-## 5. Run Both Servers Together
-
-Install dependencies:
-
-```bash
-npm install
-npm run client:install
-```
-
-Start both Node server and Vite client concurrently:
-
-```bash
-npm run dev
-```
-
-Services:
-
-- Audio server: `http://localhost:3001`
-- React simulator: default Vite URL (usually `http://localhost:5173`)
-
-## 6. React Demo Simulator Features
-
-The UI in `client/src/App.jsx` includes all 5 requested cards:
-
-1. Open House Live Mode
-2. Voice Listing
-3. Driving Briefing
-4. Pocket Card
-5. Passive Listener
-
-Each card has trigger controls and a per-card live log. Top header displays:
-
-- Agent: James Rivera
-- Phone: Demo: +1 (512) 555-0192
-- Status indicators `liveMode` and `isListening`, polled from `GET /status` every 3 seconds using `VITE_BACKEND_URL`.
+Each feature also writes a recent activity log in the backend response so the UI can show what happened.

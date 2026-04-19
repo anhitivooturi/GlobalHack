@@ -14,6 +14,10 @@ client/.env
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+server-runtime.log
+
+# Local assistant backups
+.codex-backup-navtesh/
 
 # OS/editor
 .DS_Store
